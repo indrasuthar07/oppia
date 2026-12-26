@@ -13,7 +13,7 @@
 // limitations under the License.
 
 /**
- * @fileoverview Helpers for submitting translations from the contributor dashboard.
+ * @fileoverview Utility class for translation submitters.
  */
 
 import {expect, Page} from '@playwright/test';
@@ -23,6 +23,10 @@ import {
   opportunityTranslateButtonSelector,
 } from './contributor';
 
+const rteSelector = '.e2e-test-rte';
+const textInputSelector = '.e2e-test-text-input';
+const saveButtonSelector = '.e2e-test-save-button';
+const closeModalButtonSelector = '.e2e-test-close-modal-button';
 const instructionSelector = '.oppia-translatable-text-section strong';
 
 const translateTextModalHeaderContainerSelector =
@@ -97,7 +101,9 @@ export class TranslationSubmitter extends BaseUser {
    * Skips the current translation and loads the next translation.
    */
   async clickOnSkipTranslationButton(): Promise<void> {
-    const textToTranslate = this.page.locator(textToTranslateContainerSelector);
+    const textToTranslate = this.page
+      .locator(textToTranslateContainerSelector)
+      .first();
 
     await textToTranslate.waitFor({state: 'visible'});
 
@@ -112,40 +118,19 @@ export class TranslationSubmitter extends BaseUser {
   }
 
   /**
-   * Opens the translation editor for an opportunity.
-   */
-  async openTranslationOpportunity(
-    heading: string,
-    subheading: string
-  ): Promise<void> {
-    await this.waitForNetworkIdle();
-    await this.page.mouse.move(0, 0);
-    const opportunity = this.page
-      .locator('.e2e-test-opportunity-list-item')
-      .filter({
-        has: this.page.locator('.e2e-test-opportunity-list-item-heading', {
-          hasText: heading,
-        }),
-      })
-      .filter({
-        has: this.page.locator('.e2e-test-opportunity-list-item-subheading', {
-          hasText: subheading,
-        }),
-      });
-    await opportunity.locator('.e2e-test-opportunity-list-item-button').click();
-    await expect(
-      this.page.locator(translateTextModalHeaderContainerSelector)
-    ).toBeVisible();
-  }
-
-  /**
    * Finds a content type without depending on the order of translation items.
+   *
+   * @param contentType - The content type in the translation prompt.
+   * @param maxSkips - The maximum number of items to skip.
    */
-  async skipToTranslationItemOfContentType(contentType: string): Promise<void> {
-    const source = this.page.locator(textToTranslateContainerSelector);
+  async skipToTranslationItemOfContentType(
+    contentType: string,
+    maxSkips: number = 15
+  ): Promise<void> {
+    const source = this.page.locator(textToTranslateContainerSelector).first();
     const instruction = this.page.locator(instructionSelector);
     const instructionsSeen: string[] = [];
-    for (let skips = 0; skips <= 15; skips++) {
+    for (let skips = 0; skips <= maxSkips; skips++) {
       await expect(source).toBeVisible();
       await expect(instruction).toBeVisible();
       const text = (await instruction.innerText()).trim();
@@ -154,15 +139,12 @@ export class TranslationSubmitter extends BaseUser {
       }
       instructionsSeen.push(text);
       if (
-        skips === 15 ||
+        skips === maxSkips ||
         !(await this.page.locator(skipTranslationButtonSelector).isVisible())
       ) {
         break;
       }
-      const previousSource = await source.textContent();
-      await this.page.locator(skipTranslationButtonSelector).click();
-      await expect(source).toBeVisible();
-      await expect(source).not.toHaveText(previousSource ?? '');
+      await this.clickOnSkipTranslationButton();
     }
     throw new Error(
       `Could not find ${contentType}. Items seen: ${instructionsSeen.join(' | ')}.`
@@ -171,27 +153,30 @@ export class TranslationSubmitter extends BaseUser {
 
   /**
    * Submits the current item and waits for the next item or the modal to close.
-   * Returns whether another item is available.
+   *
+   * @param text - The translated text to submit.
+   * @param html - Whether to use the rich text editor.
+   * @returns Whether another item is available.
    */
   async submitCurrentTranslation(
     text: string,
     html: boolean = false
   ): Promise<boolean> {
-    const source = this.page.locator(textToTranslateContainerSelector);
+    const source = this.page.locator(textToTranslateContainerSelector).first();
     const previousSource = await source.textContent();
     const moreItemsRemain = await this.page
       .locator(skipTranslationButtonSelector)
       .isVisible();
     if (html) {
-      await this.page.locator('.e2e-test-rte').fill(text);
+      await this.page.locator(rteSelector).first().fill(text);
       await this.page.keyboard.press('Enter');
     } else {
-      await this.page.locator('.e2e-test-text-input').fill(text);
+      await this.page.locator(textInputSelector).fill(text);
     }
-    await this.page.locator('.e2e-test-save-button').click();
+    await this.page.locator(saveButtonSelector).click();
     // A hovered toast stays visible and prevents the next modal interaction.
     await this.page.mouse.move(0, 0);
-    await this.expectToastMessage('Submitted translation for review.');
+    await this.expectTranslationSubmittedToast();
     if (moreItemsRemain) {
       await expect(source).toBeVisible();
       await expect(source).not.toHaveText(previousSource ?? '');
@@ -207,7 +192,7 @@ export class TranslationSubmitter extends BaseUser {
    * Closes the translation editor after submitting an item.
    */
   async closeTranslateTextModal(): Promise<void> {
-    await this.page.locator('.e2e-test-close-modal-button').click();
+    await this.page.locator(closeModalButtonSelector).click();
     await expect(
       this.page.locator(translateTextModalHeaderContainerSelector)
     ).toBeHidden();

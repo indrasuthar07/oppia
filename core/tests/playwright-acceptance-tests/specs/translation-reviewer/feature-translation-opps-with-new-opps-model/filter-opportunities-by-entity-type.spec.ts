@@ -24,7 +24,10 @@
 import {test} from '@playwright/test';
 import testConstants from '../../../utilities/common/test-constants';
 import {UserFactory} from '../../../utilities/common/user-factory';
-import {Contributor} from '../../../utilities/user/contributor';
+import {
+  CONTENT_TYPE_FILTER,
+  Contributor,
+} from '../../../utilities/user/contributor';
 import {CurriculumAdmin} from '../../../utilities/user/curriculum-admin';
 import {ExplorationEditor} from '../../../utilities/user/exploration-editor';
 import {LoggedInUser} from '../../../utilities/user/logged-in-user';
@@ -70,7 +73,7 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
   let releaseCoordinator: ReleaseCoordinator;
 
   test.beforeAll(async ({browser}) => {
-    test.setTimeout(2100000);
+    test.setTimeout(600000);
     translationReviewer = await UserFactory.createNewUser(
       'translationReviewer',
       'translation_reviewer@example.com',
@@ -143,9 +146,9 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
     await translationSubmitter.navigateToTranslateTextTab(
       TRANSLATION_LANGUAGE,
       TOPIC_NAME,
-      'Lessons'
+      CONTENT_TYPE_FILTER.LESSONS
     );
-    await translationSubmitter.openTranslationOpportunity(
+    await translationSubmitter.clickOnTranslateButtonInTranslateTextTab(
       CHAPTER_NAME,
       LESSON_SUBHEADING
     );
@@ -159,7 +162,7 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
     await translationSubmitter.navigateToTranslateTextTab(
       TRANSLATION_LANGUAGE,
       TOPIC_NAME,
-      'Skills'
+      CONTENT_TYPE_FILTER.SKILLS
     );
     for (const item of [
       {
@@ -173,7 +176,7 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
         html: true,
       },
     ]) {
-      await translationSubmitter.openTranslationOpportunity(
+      await translationSubmitter.clickOnTranslateButtonInTranslateTextTab(
         SKILL_NAME,
         SKILL_SUBHEADING
       );
@@ -199,7 +202,9 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
     );
 
     // In the "Content Type" dropdown, change the selection to "Skills".
-    await translationReviewer.selectContentTypeFilter('Skills');
+    await translationReviewer.selectContentTypeFilter(
+      CONTENT_TYPE_FILTER.SKILLS
+    );
 
     // Selecting Skills shows the submitted skill translations.
     await translationReviewer.expectOpportunityToBePresent(

@@ -47,6 +47,10 @@ const viewDropdownOptionClass = 'e2e-test-mobile-contribution-dropdown-option';
 const topicSelector = '.e2e-test-topic-selector';
 const selectedTopicSelector = '.e2e-test-topic-selector-selected';
 const topicOptionSelector = '.e2e-test-topic-selector-option';
+const selectedEntityTypeSelector = '.e2e-test-entity-type-selector-selected';
+const entityTypeOptionSelector = '.e2e-test-entity-type-selector-option';
+const opportunityLoadingPlaceholderSelector =
+  '.e2e-test-opportunity-loading-placeholder';
 
 const mobileElementSelector = '.e2e-test-mobile-element';
 const desktopElementSelector = '.e2e-test-desktop-element';
@@ -78,14 +82,33 @@ const opportunityStatusLabelSelector = '.e2e-test-opportunity-list-item-label';
 const reviewCommentTextareaSelector = '.e2e-test-suggestion-review-message';
 const rteDisplaySelector = '.e2e-test-state-content-display';
 
+export enum CONTENT_TYPE_FILTER {
+  ALL = 'All',
+  LESSONS = 'Lessons',
+  SKILLS = 'Skills',
+}
+
 export class Contributor extends ExplorationEditor {
+  /** Waits for all visible opportunity lists to finish loading. */
+  private async waitForOpportunitiesToLoad(): Promise<void> {
+    await expect(
+      this.page
+        .locator(opportunityLoadingPlaceholderSelector)
+        .filter({visible: true})
+    ).toHaveCount(0);
+  }
+
   /**
-   * Opens the translation tab and selects its language, topic and entity type.
+   * Opens the translation tab and applies the requested filters.
+   *
+   * @param language - The language to translate into.
+   * @param topicName - The topic to select.
+   * @param contentType - The optional entity type for the new opportunities model.
    */
   async navigateToTranslateTextTab(
     language: string,
     topicName: string,
-    contentType: 'Lessons' | 'Skills'
+    contentType?: CONTENT_TYPE_FILTER
   ): Promise<void> {
     // Keep the pointer clear of navigation menus when the page changes.
     await this.page.mouse.move(0, 0);
@@ -95,7 +118,9 @@ export class Contributor extends ExplorationEditor {
     await this.switchToTabInContributionDashboard('Translate Text');
     await this.selectLanguageFilter(language);
     await this.filterContentByTopic(topicName);
-    await this.selectContentTypeFilter(contentType);
+    if (contentType) {
+      await this.selectContentTypeFilter(contentType);
+    }
   }
 
   /**
@@ -103,7 +128,7 @@ export class Contributor extends ExplorationEditor {
    * @param topicName - The topic to select.
    */
   async filterContentByTopic(topicName: string): Promise<void> {
-    await this.page.locator(topicSelector).click();
+    await this.page.locator(selectedTopicSelector).click();
     await this.page
       .locator(topicOptionSelector)
       .filter({has: this.page.getByText(topicName, {exact: true})})
@@ -111,7 +136,7 @@ export class Contributor extends ExplorationEditor {
     await expect(this.page.locator(selectedTopicSelector)).toHaveText(
       topicName
     );
-    await this.waitForNetworkIdle();
+    await this.waitForOpportunitiesToLoad();
   }
 
   /**
@@ -119,17 +144,16 @@ export class Contributor extends ExplorationEditor {
    * @param contentType - The type of content to show.
    */
   async selectContentTypeFilter(
-    contentType: 'All' | 'Lessons' | 'Skills'
+    contentType: CONTENT_TYPE_FILTER
   ): Promise<void> {
-    await this.page.locator('.e2e-test-entity-type-selector-selected').click();
+    const selected = this.page.locator(selectedEntityTypeSelector);
+    await selected.click();
     await this.page
-      .locator('.e2e-test-entity-type-selector-option')
-      .filter({hasText: contentType})
+      .locator(entityTypeOptionSelector)
+      .and(this.page.getByText(contentType, {exact: true}))
       .click();
-    await expect(
-      this.page.locator('.e2e-test-entity-type-selector-selected')
-    ).toHaveText(contentType);
-    await this.waitForNetworkIdle();
+    await expect(selected).toHaveText(contentType);
+    await this.waitForOpportunitiesToLoad();
   }
 
   /**
