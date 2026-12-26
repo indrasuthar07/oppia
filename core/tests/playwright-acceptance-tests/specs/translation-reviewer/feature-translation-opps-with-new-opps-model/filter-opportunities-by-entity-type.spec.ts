@@ -103,6 +103,10 @@ test.describe('Translation Reviewer: filter opportunities by entity type', funct
 
     const translationAdmin = await UserFactory.createNewSuperAdmin(browser);
     await translationAdmin.navigateToContributorDashboardAdminPageAsTranslationAdmin();
+    await translationAdmin.addTranslationSubmitRights(
+      'translationSubmitter',
+      'hi'
+    );
     await translationAdmin.addTranslationLanguageReviewRights(
       'translationReviewer',
       'hi'
